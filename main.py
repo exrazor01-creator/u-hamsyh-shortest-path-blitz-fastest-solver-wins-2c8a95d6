@@ -2,9 +2,12 @@
 
 Reads one case from /input/<id>.in (the only file in /input) and writes the
 answers to /output/<id>.out, as the bounty rules require (standard input is
-closed during grading and standard output is not read). When /input is absent
-it falls back to stdin/stdout, and argv[1]/argv[2] may name input/output paths
-explicitly; both fallbacks exist only for local testing.
+closed during grading and standard output is not read). The directories come
+from MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR when set (on the kit's process
+driver those name the case's host directories; in the grader's container they
+are /input and /output), defaulting to /input and /output. When /input is
+absent it falls back to stdin/stdout, and argv[1]/argv[2] may name
+input/output paths explicitly; both fallbacks exist only for local testing.
 
 Task: N nodes, M directed edges with non-negative integer weights, Q queries
 (s, t). For each query print the exact minimum total weight from s to t, or
@@ -34,16 +37,24 @@ INF = 1 << 62  # larger than any path: (N-1) * 10**12 < 2.5e16
 
 
 def find_case():
-    """Return (input_path, output_path) for the graded run, or None."""
+    """Return (input_path, output_path) for the graded run, or None.
+
+    The harness mounts the case at /input and the answers at /output in its
+    container, and on the process driver passes the same mounts as
+    MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR environment variables.
+    """
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     try:
-        names = os.listdir("/input")
+        names = os.listdir(in_dir)
     except OSError:
         return None
     ins = sorted(name for name in names if name.endswith(".in"))
     if not ins:
         return None
     stem = ins[0][:-3]
-    return "/input/" + ins[0], "/output/" + stem + ".out"
+    return (os.path.join(in_dir, ins[0]),
+            os.path.join(out_dir, stem + ".out"))
 
 
 def dijkstra(source, targets, adj, n, ans):
